@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="description" content="휴대폰에서 즐기는 한국어 상식 퀴즈" />
+  <title>상식 퀴즈</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="상식 퀴즈" />
+
+  <!-- Pretendard 폰트 (실패 시 시스템 폰트로 대체) -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css"
+    onerror="this.remove()"
+  />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="phone">
+    <!-- 공통 상단 바 -->
+    <div class="top-bar">
+      <button id="btn-config" class="icon-btn" type="button" aria-label="설정" title="설정">⚙️</button>
+      <button id="btn-sound" class="icon-btn" type="button" aria-label="소리 끄기/켜기" title="소리 끄기/켜기">🔈</button>
+    </div>
+
+    <!-- 시작 화면 -->
+    <section id="screen-start" class="screen active">
+      <header class="title-block">
+        <div class="emblem">?</div>
+        <h1>상식 퀴즈</h1>
+        <p class="subtitle">한 판 20문제, 제한시간 30초</p>
+      </header>
+      <div class="best-card">
+        <div class="best-label">최고 점수</div>
+        <div class="best-value" id="best-score">0</div>
+      </div>
+      <div class="mode-card" id="mode-card">
+        <span class="mode-dot"></span>
+        <span class="mode-text" id="mode-text">문제 출처 확인 중…</span>
+      </div>
+      <div class="start-actions">
+        <button id="btn-start" class="primary-btn">시작하기</button>
+      </div>
+      <p class="footer-note" id="start-note">문제가 로딩되지 않으면 새로고침해 주세요.</p>
+    </section>
+
+    <!-- 로딩 화면 (LLM 문제 생성 중) -->
+    <section id="screen-loading" class="screen">
+      <div class="loading-wrap">
+        <div class="spinner" aria-hidden="true"></div>
+        <h2 class="loading-title">문제를 만들고 있어요</h2>
+        <p class="loading-sub" id="loading-sub">Gemini가 20문제를 지어주는 중…</p>
+        <button id="btn-loading-cancel" class="ghost-btn">취소</button>
+      </div>
+    </section>
+
+    <!-- 설정 화면 -->
+    <section id="screen-config" class="screen">
+      <header class="config-head">
+        <h2>설정</h2>
+        <p class="subtitle">Gemini API 키를 넣으면 매 판 새 문제를 만들어 줘요.</p>
+      </header>
+
+      <div class="config-group">
+        <label class="config-label" for="cfg-key">Gemini API 키</label>
+        <input id="cfg-key" class="config-input" type="password" autocomplete="off" placeholder="AIza... 로 시작해요" />
+        <p class="config-hint">
+          키는 이 브라우저(localStorage)에만 저장되고 외부로 전송되지 않아요.
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer noopener">키 받으러 가기 ↗</a>
+        </p>
+      </div>
+
+      <div class="config-group">
+        <label class="config-label" for="cfg-model">모델</label>
+        <select id="cfg-model" class="config-input">
+          <option value="gemini-3.8-flash" selected>gemini-3.8-flash (빠르고 저렴, 추천)</option>
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro (더 똑똑, 느림·비쌈)</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          <option value="__custom__">직접 입력…</option>
+        </select>
+        <input id="cfg-model-custom" class="config-input" type="text" placeholder="예: gemini-2.5-flash-latest" hidden />
+      </div>
+
+      <div class="config-group">
+        <label class="config-label" for="cfg-difficulty">난이도</label>
+        <select id="cfg-difficulty" class="config-input">
+          <option value="쉬움">쉬움 (대부분 맞힐 수준)</option>
+          <option value="보통" selected>보통 / 조금 어려움</option>
+          <option value="어려움">어려움 (절반 이하만 맞힐 수준)</option>
+        </select>
+      </div>
+
+      <div class="config-group">
+        <label class="config-label" for="cfg-topic">주제(선택)</label>
+        <input id="cfg-topic" class="config-input" type="text" placeholder="비워두면 전 분야 균형. 예: 한국사, 과학" />
+      </div>
+
+      <div class="config-actions">
+        <button id="btn-cfg-save" class="primary-btn">저장</button>
+        <button id="btn-cfg-clear" class="ghost-btn">키 삭제</button>
+        <button id="btn-cfg-back" class="ghost-btn">뒤로</button>
+      </div>
+
+      <p class="config-small">키를 지우거나 비워두면 자동으로 로컬 200문제 모드로 돌아가요.</p>
+
+      <div class="config-group config-danger">
+        <label class="config-label">LLM 중복 방지 기록</label>
+        <p class="config-hint">
+          LLM 모드에서 지금까지 받은 문제 <span id="cfg-llm-seen-count">0</span>개를 기억해서 다음 판에 다시 나오지 않게 해요.
+          주제를 바꾸거나 처음부터 새로 시작하고 싶을 때 지우세요.
+        </p>
+        <button id="btn-cfg-reset-llm" class="ghost-btn">LLM 중복 방지 기록 초기화</button>
+      </div>
+    </section>
+
+    <!-- 플레이 화면 -->
+    <section id="screen-play" class="screen">
+      <div class="play-top">
+        <div class="progress-row">
+          <span class="chip" id="progress-chip">1/20</span>
+          <span class="chip" id="score-chip">0점</span>
+          <span class="chip combo" id="combo-chip" hidden>🔥 2연속</span>
+        </div>
+        <div class="timer-wrap">
+          <div class="timer-bar" id="timer-bar"></div>
+          <span class="timer-text" id="timer-text">30</span>
+        </div>
+      </div>
+
+      <div class="question-card">
+        <div class="category-tag" id="category-tag">분야</div>
+        <h2 class="question-text" id="question-text">문제가 여기에 나와요.</h2>
+      </div>
+
+      <div class="choices" id="choices"></div>
+
+      <div class="feedback" id="feedback" hidden>
+        <div class="feedback-text" id="feedback-text"></div>
+        <div class="explanation" id="explanation"></div>
+        <button id="btn-next" class="primary-btn">다음</button>
+      </div>
+    </section>
+
+    <!-- 결과 화면 -->
+    <section id="screen-result" class="screen">
+      <header class="result-head">
+        <h1 id="result-title">완료!</h1>
+        <p class="subtitle" id="result-sub"></p>
+      </header>
+      <div class="result-grid">
+        <div class="result-tile">
+          <div class="tile-label">총점</div>
+          <div class="tile-value" id="final-score">0</div>
+        </div>
+        <div class="result-tile">
+          <div class="tile-label">정답</div>
+          <div class="tile-value" id="final-correct">0 / 20</div>
+        </div>
+      </div>
+      <div class="wrong-list-wrap">
+        <h3>틀린 문제 복습</h3>
+        <ol class="wrong-list" id="wrong-list"></ol>
+      </div>
+      <div class="result-actions">
+        <button id="btn-retry" class="primary-btn">다시 하기</button>
+        <button id="btn-home" class="ghost-btn">홈으로</button>
+      </div>
+    </section>
+
+  </div>
+
+  <script src="./js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
